@@ -1,0 +1,81 @@
+# =====================================================================
+# Novel 本地开发与中间件一键编排（Docker Compose）
+# ---------------------------------------------------------------------
+# 说明：
+#   连接宿主机或远程的 MySQL 8 与 Redis 7，本编排默认拉起：
+#   1. RabbitMQ 3.10 (含管理台 15672，自动创建 novel 虚拟主机)
+#   2. Elasticsearch 8.13.4 (通过 ./es/Dockerfile 预装 IK 中文分词器)
+#   3. XXL-JOB Admin 2.3.1 (连接 DB_HOST 上的 xxl_job 库)
+#
+# 启动前请先在项目根目录复制 .env.example 为 .env 并填写真实配置：
+#   docker compose --env-file ../.env -f docker/docker-compose.yml up -d --build
+# =====================================================================
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.10-management
+    container_name: novel-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-novel}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-novel123456}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-novel}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  elasticsearch:
+    build:
+      context: ./es
+      dockerfile: Dockerfile
+    image: novel-elasticsearch-ik:8.13.4
+    container_name: novel-es
+    restart: unless-stopped
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    environment:
+      - discovery.type=single-node
+      # 本地学习/开发关闭 HTTPS 强校验，省去自签证书配置成本
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  xxl-job-admin:
+    image: xuxueli/xxl-job-admin:2.3.1
+    container_name: novel-xxl-job-admin
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # 注意：启动前请先在 MySQL 中导入 doc/sql/xxl-job.sql 创建 xxl_job 数据库
+      PARAMS: >-
+        --spring.datasource.url=jdbc:mysql://${DB_HOST:-host.docker.internal}:${DB_PORT:-3306}/xxl_job?useUnicode=true&characterEncoding=UTF-8&autoReconnect=true&serverTimezone=Asia/Shanghai
+        --spring.datasource.username=${DB_USERNAME:-root}
+        --spring.datasource.password=${DB_PASSWORD:-change_me}
+        --xxl.job.accessToken=${XXL_JOB_ACCESS_TOKEN:-123}
+      TZ: Asia/Shanghai
+    volumes:
+      - xxl_job_logs:/data/applogs
+
+volumes:
+  rabbitmq_data:
+  es_data:
+  xxl_job_logs:

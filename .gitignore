@@ -46,3 +46,8 @@ application-local.yaml
 
 /doc/sql/novel.sql/
 /doc/sql/novel.sql.zip
+
+### JMeter Benchmark Artifacts ###
+jmeter.log
+doc/benchmarks/*.jtl
+doc/benchmarks/report-*/

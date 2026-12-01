@@ -114,6 +114,12 @@ public class CacheConsts {
         REDIS_CACHE_PREFIX + "bookVisitRankZSet";
 
     /**
+     * 小说实时点击榜冷启动预热分布式锁 KEY
+     */
+    public static final String BOOK_VISIT_RANK_INIT_LOCK_KEY =
+        "Lock::bookVisitRankInit";
+
+    /**
      * 缓存配置常量
      */
     public enum CacheEnum {

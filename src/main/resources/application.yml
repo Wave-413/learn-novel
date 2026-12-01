@@ -252,6 +252,9 @@ novel:
     batch-size: 100
     # 实时点击榜冷启动预热加载的书籍数量
     rank-init-size: 100
+  flow-limit:
+    # 是否开启 Sentinel 限流拦截器（压测时可通过环境变量 FLOW_LIMIT_ENABLED=false 临时关闭）
+    enabled: ${FLOW_LIMIT_ENABLED:true}
 
 
 --- #------------------- dev 特定配置---------------------------

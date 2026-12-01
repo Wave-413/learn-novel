@@ -7,6 +7,7 @@ import io.github.xxyopen.novel.core.interceptor.FileInterceptor;
 import io.github.xxyopen.novel.core.interceptor.FlowLimitInterceptor;
 import io.github.xxyopen.novel.core.interceptor.TokenParseInterceptor;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -30,13 +31,18 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final TokenParseInterceptor tokenParseInterceptor;
 
+    @Value("${novel.flow-limit.enabled:true}")
+    private boolean flowLimitEnabled;
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
 
-        // 流量限制拦截器
-        registry.addInterceptor(flowLimitInterceptor)
-            .addPathPatterns("/**")
-            .order(0);
+        // 流量限制拦截器（压测期间可通过 novel.flow-limit.enabled=false 关闭）
+        if (flowLimitEnabled) {
+            registry.addInterceptor(flowLimitInterceptor)
+                .addPathPatterns("/**")
+                .order(0);
+        }
 
         // 文件访问拦截
         registry.addInterceptor(fileInterceptor)

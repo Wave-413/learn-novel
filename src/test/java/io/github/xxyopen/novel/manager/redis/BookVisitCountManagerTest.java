@@ -13,6 +13,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.HashOperations;
@@ -27,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,6 +61,12 @@ class BookVisitCountManagerTest {
 
     @Mock
     private BookRankCacheManager bookRankCacheManager;
+
+    @Mock
+    private RedissonClient redissonClient;
+
+    @Mock
+    private RLock rLock;
 
     @Mock
     private HashOperations<String, Object, Object> hashOperations;
@@ -140,6 +149,7 @@ class BookVisitCountManagerTest {
         when(stringRedisTemplate.execute(any(RedisScript.class), anyList())).thenReturn(1L);
         when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
         when(stringRedisTemplate.opsForZSet()).thenReturn(zSetOperations);
+        when(stringRedisTemplate.hasKey(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY)).thenReturn(true);
 
         ArgumentCaptor<List<String>> keysCaptor = ArgumentCaptor.forClass(List.class);
         when(hashOperations.entries(any())).thenReturn(Map.of(
@@ -207,11 +217,12 @@ class BookVisitCountManagerTest {
     }
 
     /**
-     * 7. 实时点击榜：验证严格按 ZSet 排名顺序返回；ZSet 为空触发冷启动预热；Redis 异常降级原有缓存
+     * 7. 实时点击榜：验证严格按 ZSet 排名顺序返回；ZSet 为空触发加锁冷启动预热；Redis 异常降级原有缓存
      */
     @Test
     @SuppressWarnings("unchecked")
-    void listVisitRankBooksShouldPreserveOrderPreheatOnEmptyAndFallbackOnError() {
+    void listVisitRankBooksShouldPreserveOrderPreheatOnEmptyAndFallbackOnError()
+        throws InterruptedException {
         when(stringRedisTemplate.opsForZSet()).thenReturn(zSetOperations);
 
         // (a) 命中 ZSet 时应按 reverseRange 的排名顺序返回（不随 selectBatchIds 返回顺序打乱）
@@ -225,15 +236,21 @@ class BookVisitCountManagerTest {
         List<BookRankRespDto> rankList = bookVisitCountManager.listVisitRankBooks(30);
         assertThat(rankList).extracting(BookRankRespDto::getId).containsExactly(2L, 1L);
 
-        // (b) ZSet 为空时触发冷启动从 MySQL 加载预热
+        // (b) ZSet 为空时触发分布式锁 + Double-Check 冷启动从 MySQL 加载预热
         when(zSetOperations.reverseRange(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, 29L))
             .thenReturn(Collections.emptySet())
             .thenReturn(orderedIds);
+        when(redissonClient.getLock(CacheConsts.BOOK_VISIT_RANK_INIT_LOCK_KEY)).thenReturn(rLock);
+        when(rLock.tryLock(3L, TimeUnit.SECONDS)).thenReturn(true);
+        when(rLock.isLocked()).thenReturn(true);
+        when(rLock.isHeldByCurrentThread()).thenReturn(true);
+        when(zSetOperations.size(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY)).thenReturn(0L);
         when(bookInfoMapper.selectList(any())).thenReturn(List.of(book2, book1));
 
         List<BookRankRespDto> preheatedList = bookVisitCountManager.listVisitRankBooks(30);
         assertThat(preheatedList).extracting(BookRankRespDto::getId).containsExactly(2L, 1L);
         verify(zSetOperations).add(eq(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY), anySet());
+        verify(rLock).unlock();
 
         // (c) Redis 异常时降级回 BookRankCacheManager
         when(zSetOperations.reverseRange(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, 29L))
@@ -244,6 +261,49 @@ class BookVisitCountManagerTest {
 
         List<BookRankRespDto> fallbackResult = bookVisitCountManager.listVisitRankBooks(30);
         assertThat(fallbackResult).extracting(BookRankRespDto::getId).containsExactly(99L);
+    }
+
+    /**
+     * 8. 边界保护：实时榜尚未初始化时，刷盘应跳过局部 ZADD，避免阻塞后续 Top N 全量预热
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void flushVisitCountToDbShouldSkipZSetSyncWhenRankNotInitialized() {
+        when(stringRedisTemplate.execute(any(RedisScript.class), anyList())).thenReturn(1L);
+        when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
+        when(stringRedisTemplate.hasKey(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY)).thenReturn(false);
+        when(hashOperations.entries(any())).thenReturn(Map.of("100", "5"));
+
+        int flushed = bookVisitCountManager.flushVisitCountToDb();
+
+        assertThat(flushed).isEqualTo(1);
+        verify(bookInfoMapper).batchAddVisitCount(List.of(new BookVisitCountDeltaDto(100L, 5L)));
+        verify(bookInfoMapper, never()).selectBatchIds(anyList());
+        verify(zSetOperations, never()).add(any(), anySet());
+    }
+
+    /**
+     * 9. 并发防击穿：抢到冷启动锁后 Double-Check 发现 ZSet 已被前序线程预热，应跳过 DB 查询
+     */
+    @Test
+    void listVisitRankBooksShouldSkipDbOnDoubleCheckHit() throws InterruptedException {
+        when(stringRedisTemplate.opsForZSet()).thenReturn(zSetOperations);
+        Set<String> orderedIds = new LinkedHashSet<>(List.of("2"));
+        when(zSetOperations.reverseRange(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, 29L))
+            .thenReturn(Collections.emptySet())
+            .thenReturn(orderedIds);
+        when(redissonClient.getLock(CacheConsts.BOOK_VISIT_RANK_INIT_LOCK_KEY)).thenReturn(rLock);
+        when(rLock.tryLock(3L, TimeUnit.SECONDS)).thenReturn(true);
+        when(rLock.isLocked()).thenReturn(true);
+        when(rLock.isHeldByCurrentThread()).thenReturn(true);
+        when(zSetOperations.size(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY)).thenReturn(10L);
+        when(bookInfoMapper.selectBatchIds(List.of(2L))).thenReturn(List.of(buildBookInfo(2L, 500L, 2000)));
+
+        List<BookRankRespDto> result = bookVisitCountManager.listVisitRankBooks(30);
+
+        assertThat(result).extracting(BookRankRespDto::getId).containsExactly(2L);
+        verify(bookInfoMapper, never()).selectList(any());
+        verify(rLock).unlock();
     }
 
     private BookInfo buildBookInfo(Long id, Long visitCount, int wordCount) {

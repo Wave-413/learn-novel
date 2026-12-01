@@ -10,6 +10,9 @@ import io.github.xxyopen.novel.dto.resp.BookRankRespDto;
 import io.github.xxyopen.novel.manager.cache.BookRankCacheManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
+import org.redisson.client.RedisException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.DefaultTypedTuple;
@@ -28,6 +31,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -81,6 +85,8 @@ public class BookVisitCountManager {
     private final BookInfoMapper bookInfoMapper;
 
     private final BookRankCacheManager bookRankCacheManager;
+
+    private final RedissonClient redissonClient;
 
     @Value("${novel.visit-count.batch-size:100}")
     private int batchSize = DEFAULT_BATCH_SIZE;
@@ -206,41 +212,67 @@ public class BookVisitCountManager {
                 }
             }
             return result;
-        } catch (DataAccessException ex) {
+        } catch (DataAccessException | RedisException ex) {
             log.warn("从 Redis 实时点击榜读取失败，降级使用 BookRankCacheManager", ex);
             return bookRankCacheManager.listVisitRankBooks();
         }
     }
 
     /**
-     * 冷启动时从 MySQL 加载 Top N 书籍预热到实时点击榜 ZSet
+     * 冷启动时使用 Redisson 分布式锁 + Double-Check 从 MySQL 加载 Top N 书籍预热到实时点击榜 ZSet，
+     * 避免并发冷启动时大量请求同时回源击穿 MySQL
      */
     private void initVisitRankZSet() {
-        int initSize = rankInitSize > 0 ? rankInitSize : DEFAULT_RANK_INIT_SIZE;
-        QueryWrapper<BookInfo> queryWrapper = new QueryWrapper<>();
-        queryWrapper.gt(DatabaseConsts.BookTable.COLUMN_WORD_COUNT, 0)
-            .orderByDesc(DatabaseConsts.BookTable.COLUMN_VISIT_COUNT)
-            .last("limit " + initSize);
-        List<BookInfo> topBooks = bookInfoMapper.selectList(queryWrapper);
-        if (CollectionUtils.isEmpty(topBooks)) {
-            return;
-        }
-        Set<ZSetOperations.TypedTuple<String>> tuples = new HashSet<>(topBooks.size());
-        for (BookInfo book : topBooks) {
-            if (book.getId() != null && book.getVisitCount() != null) {
-                tuples.add(new DefaultTypedTuple<>(
-                    String.valueOf(book.getId()), book.getVisitCount().doubleValue()));
+        RLock lock = redissonClient.getLock(CacheConsts.BOOK_VISIT_RANK_INIT_LOCK_KEY);
+        boolean locked = false;
+        try {
+            locked = lock.tryLock(3L, TimeUnit.SECONDS);
+            if (!locked) {
+                log.warn("获取实时点击榜冷启动预热锁超时，跳过本次预热");
+                return;
             }
-        }
-        if (!tuples.isEmpty()) {
-            stringRedisTemplate.opsForZSet().add(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, tuples);
+            Long existingSize = stringRedisTemplate.opsForZSet()
+                .size(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY);
+            if (existingSize != null && existingSize > 0) {
+                return;
+            }
+            int initSize = rankInitSize > 0 ? rankInitSize : DEFAULT_RANK_INIT_SIZE;
+            QueryWrapper<BookInfo> queryWrapper = new QueryWrapper<>();
+            queryWrapper.gt(DatabaseConsts.BookTable.COLUMN_WORD_COUNT, 0)
+                .orderByDesc(DatabaseConsts.BookTable.COLUMN_VISIT_COUNT)
+                .last("limit " + initSize);
+            List<BookInfo> topBooks = bookInfoMapper.selectList(queryWrapper);
+            if (CollectionUtils.isEmpty(topBooks)) {
+                return;
+            }
+            Set<ZSetOperations.TypedTuple<String>> tuples = new HashSet<>(topBooks.size());
+            for (BookInfo book : topBooks) {
+                if (book.getId() != null && book.getVisitCount() != null) {
+                    tuples.add(new DefaultTypedTuple<>(
+                        String.valueOf(book.getId()), book.getVisitCount().doubleValue()));
+                }
+            }
+            if (!tuples.isEmpty()) {
+                stringRedisTemplate.opsForZSet().add(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, tuples);
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.warn("等待实时点击榜冷启动预热锁被中断", ex);
+        } finally {
+            if (locked && lock.isLocked() && lock.isHeldByCurrentThread()) {
+                lock.unlock();
+            }
         }
     }
 
     /**
-     * 将本批已落库书籍的最新总点击量同步写入实时榜 ZSet，让新晋热门书在刷盘周期内上榜
+     * 将本批已落库书籍的最新总点击量同步写入实时榜 ZSet，让新晋热门书在刷盘周期内上榜。
+     * 若 ZSet 尚未冷启动初始化，则跳过局部写入，避免后续查榜误跳过 Top N 全量预热。
      */
     private void syncBatchToRankZSet(List<BookVisitCountDeltaDto> batch) {
+        if (!Boolean.TRUE.equals(stringRedisTemplate.hasKey(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY))) {
+            return;
+        }
         List<Long> batchIds = batch.stream()
             .map(BookVisitCountDeltaDto::getBookId)
             .toList();

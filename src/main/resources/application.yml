@@ -245,6 +245,13 @@ novel:
     upload:
       # 上传路径
       path: ${UPLOAD_PATH:./upload}
+  visit-count:
+    # 增量点击量定时刷盘间隔（毫秒），默认 30 秒
+    flush-interval-ms: 30000
+    # 单次批量更新 MySQL 的书籍数量上限
+    batch-size: 100
+    # 实时点击榜冷启动预热加载的书籍数量
+    rank-init-size: 100
 
 
 --- #------------------- dev 特定配置---------------------------

@@ -27,6 +27,7 @@ import io.github.xxyopen.novel.dto.resp.*;
 import io.github.xxyopen.novel.manager.cache.*;
 import io.github.xxyopen.novel.manager.dao.UserDaoManager;
 import io.github.xxyopen.novel.manager.mq.AmqpMsgManager;
+import io.github.xxyopen.novel.manager.redis.BookVisitCountManager;
 import io.github.xxyopen.novel.service.BookService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -78,11 +79,13 @@ public class BookServiceImpl implements BookService {
 
     private final UserConsumeLogMapper userConsumeLogMapper;
 
+    private final BookVisitCountManager bookVisitCountManager;
+
     private static final Integer REC_BOOK_COUNT = 4;
 
     @Override
     public RestResp<List<BookRankRespDto>> listVisitRankBooks() {
-        return RestResp.ok(bookRankCacheManager.listVisitRankBooks());
+        return RestResp.ok(bookVisitCountManager.listVisitRankBooks(30));
     }
 
     @Override
@@ -168,7 +171,7 @@ public class BookServiceImpl implements BookService {
 
     @Override
     public RestResp<Void> addVisitCount(Long bookId) {
-        bookInfoMapper.addVisitCount(bookId);
+        bookVisitCountManager.incrementVisitCount(bookId);
         return RestResp.ok();
     }
 

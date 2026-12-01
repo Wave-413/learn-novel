@@ -42,4 +42,16 @@
         where id = #{bookId}
     </update>
 
+    <update id="batchAddVisitCount">
+        update book_info
+        set visit_count = visit_count +
+        <foreach collection="list" item="item" open="case id" close="end">
+            when #{item.bookId} then #{item.delta}
+        </foreach>
+        where id in
+        <foreach collection="list" item="item" open="(" separator="," close=")">
+            #{item.bookId}
+        </foreach>
+    </update>
+
 </mapper>

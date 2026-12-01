@@ -96,6 +96,24 @@ public class CacheConsts {
     public static final String AUTHOR_INFO_CACHE_NAME = "authorInfoCache";
 
     /**
+     * 小说点击量增量缓冲 Hash KEY（Field: bookId, Value: delta）
+     */
+    public static final String BOOK_VISIT_COUNT_DELTA_KEY =
+        REDIS_CACHE_PREFIX + "bookVisitCountDelta";
+
+    /**
+     * 小说点击量刷盘临时快照 Hash KEY 前缀
+     */
+    public static final String BOOK_VISIT_COUNT_FLUSHING_KEY_PREFIX =
+        REDIS_CACHE_PREFIX + "bookVisitCountDelta::flushing::";
+
+    /**
+     * 小说实时点击榜 ZSet KEY（Member: bookId, Score: visitCount）
+     */
+    public static final String BOOK_VISIT_RANK_ZSET_KEY =
+        REDIS_CACHE_PREFIX + "bookVisitRankZSet";
+
+    /**
      * 缓存配置常量
      */
     public enum CacheEnum {

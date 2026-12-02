@@ -120,6 +120,29 @@ public class CacheConsts {
         "Lock::bookVisitRankInit";
 
     /**
+     * 小说信息二级缓存 Redis Key 前缀
+     */
+    public static final String BOOK_INFO_REDIS_KEY_PREFIX =
+        REDIS_CACHE_PREFIX + BOOK_INFO_CACHE_NAME + "::";
+
+    /**
+     * 小说信息本地缓存失效广播频道（Redis Pub/Sub Topic）
+     */
+    public static final String BOOK_INFO_CACHE_EVICT_TOPIC =
+        REDIS_CACHE_PREFIX + "bookInfoCacheEvict";
+
+    /**
+     * 小说信息回源互斥分布式锁前缀
+     */
+    public static final String BOOK_INFO_LOAD_LOCK_PREFIX =
+        "Lock::bookInfoLoad::";
+
+    /**
+     * 缓存穿透空占位值
+     */
+    public static final String CACHE_NULL_VALUE = "NULL";
+
+    /**
      * 缓存配置常量
      */
     public enum CacheEnum {

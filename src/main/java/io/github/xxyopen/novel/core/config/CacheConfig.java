@@ -2,6 +2,7 @@ package io.github.xxyopen.novel.core.config;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.xxyopen.novel.core.constant.CacheConsts;
+import io.github.xxyopen.novel.manager.cache.BookInfoCacheEvictSubscriber;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -17,6 +18,8 @@ import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.listener.ChannelTopic;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 
 /**
  * 缓存配置类
@@ -86,6 +89,20 @@ public class CacheConfig {
         redisCacheManager.setTransactionAware(true);
         redisCacheManager.initializeCaches();
         return redisCacheManager;
+    }
+
+    /**
+     * 注册 Redis Pub/Sub 监听容器，接收集群节点发出的小说缓存失效广播
+     */
+    @Bean
+    public RedisMessageListenerContainer bookInfoCacheEvictListenerContainer(
+        RedisConnectionFactory connectionFactory,
+        BookInfoCacheEvictSubscriber subscriber) {
+        RedisMessageListenerContainer container = new RedisMessageListenerContainer();
+        container.setConnectionFactory(connectionFactory);
+        container.addMessageListener(subscriber,
+            new ChannelTopic(CacheConsts.BOOK_INFO_CACHE_EVICT_TOPIC));
+        return container;
     }
 
 }

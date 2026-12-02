@@ -100,13 +100,20 @@ public class BookServiceImpl implements BookService {
 
     @Override
     public RestResp<BookInfoRespDto> getBookById(Long bookId) {
-        return RestResp.ok(bookInfoCacheManager.getBookInfo(bookId));
+        BookInfoRespDto bookInfo = bookInfoCacheManager.getBookInfo(bookId);
+        if (Objects.isNull(bookInfo)) {
+            throw new BusinessException(ErrorCodeEnum.BOOK_NOT_FOUND);
+        }
+        return RestResp.ok(bookInfo);
     }
 
     @Override
     public RestResp<BookChapterAboutRespDto> getLastChapterAbout(Long bookId) {
         // 查询小说信息
         BookInfoRespDto bookInfo = bookInfoCacheManager.getBookInfo(bookId);
+        if (Objects.isNull(bookInfo)) {
+            throw new BusinessException(ErrorCodeEnum.BOOK_NOT_FOUND);
+        }
 
         // 查询最新章节信息
         BookChapterRespDto bookChapter = bookChapterCacheManager.getChapter(
@@ -124,14 +131,18 @@ public class BookServiceImpl implements BookService {
         return RestResp.ok(BookChapterAboutRespDto.builder()
             .chapterInfo(bookChapter)
             .chapterTotal(chapterTotal)
-            .contentSummary(content.substring(0, 30))
+            .contentSummary(content.length() > 30 ? content.substring(0, 30) : content)
             .build());
     }
 
     @Override
     public RestResp<List<BookInfoRespDto>> listRecBooks(Long bookId)
         throws NoSuchAlgorithmException {
-        Long categoryId = bookInfoCacheManager.getBookInfo(bookId).getCategoryId();
+        BookInfoRespDto currentBook = bookInfoCacheManager.getBookInfo(bookId);
+        if (Objects.isNull(currentBook)) {
+            throw new BusinessException(ErrorCodeEnum.BOOK_NOT_FOUND);
+        }
+        Long categoryId = currentBook.getCategoryId();
         List<Long> lastUpdateIdList = bookInfoCacheManager.getLastUpdateIdList(categoryId);
 
         // 检查列表是否为空或不足
@@ -162,7 +173,9 @@ public class BookServiceImpl implements BookService {
                 recIdIndexSet.add(recIdIndex);
                 Long recBookId = candidateIdList.get(recIdIndex);
                 BookInfoRespDto bookInfo = bookInfoCacheManager.getBookInfo(recBookId);
-                respDtoList.add(bookInfo);
+                if (Objects.nonNull(bookInfo)) {
+                    respDtoList.add(bookInfo);
+                }
             }
         }
 
@@ -233,7 +246,7 @@ public class BookServiceImpl implements BookService {
         return RestResp.ok(bookCategoryCacheManager.listCategory(workDirection));
     }
 
-    @Lock(prefix = "userComment")
+    @Lock(prefix = "userComment", failCode = ErrorCodeEnum.USER_COMMENTED)
     @Override
     public RestResp<Void> saveComment(
         @Key(expr = "#{userId + '::' + bookId}") UserCommentReqDto dto) {
@@ -351,6 +364,9 @@ public class BookServiceImpl implements BookService {
     public RestResp<Void> saveBookChapter(ChapterAddReqDto dto) {
         // 校验该作品是否属于当前作家
         BookInfo bookInfo = bookInfoMapper.selectById(dto.getBookId());
+        if (Objects.isNull(bookInfo)) {
+            return RestResp.fail(ErrorCodeEnum.BOOK_NOT_FOUND);
+        }
         if (!Objects.equals(bookInfo.getAuthorId(), UserHolder.getAuthorId())) {
             return RestResp.fail(ErrorCodeEnum.USER_UN_AUTH);
         }
@@ -426,6 +442,9 @@ public class BookServiceImpl implements BookService {
     public RestResp<PageRespDto<BookChapterRespDto>> listBookChapters(Long bookId, PageReqDto dto) {
         // 校验该作品是否属于当前作家
         BookInfoRespDto bookInfo = bookInfoCacheManager.getBookInfo(bookId);
+        if (Objects.isNull(bookInfo)) {
+            throw new BusinessException(ErrorCodeEnum.BOOK_NOT_FOUND);
+        }
         if (!Objects.equals(bookInfo.getAuthorId(), UserHolder.getAuthorId())) {
             throw new BusinessException(ErrorCodeEnum.USER_UN_AUTH);
         }
@@ -486,6 +505,9 @@ public class BookServiceImpl implements BookService {
         BookChapterRespDto chapter = bookChapterCacheManager.getChapter(chapterId);
         // 2.查询小说信息
         BookInfoRespDto bookInfo = bookInfoCacheManager.getBookInfo(chapter.getBookId());
+        if (Objects.isNull(bookInfo)) {
+            return RestResp.fail(ErrorCodeEnum.BOOK_NOT_FOUND);
+        }
         // 校验该作品是否属于当前作家
         if (!Objects.equals(bookInfo.getAuthorId(), UserHolder.getAuthorId())) {
             return RestResp.fail(ErrorCodeEnum.USER_UN_AUTH);
@@ -537,6 +559,9 @@ public class BookServiceImpl implements BookService {
         BookChapterRespDto chapter = bookChapterCacheManager.getChapter(chapterId);
         // 校验该作品是否属于当前作家
         BookInfoRespDto bookInfo = bookInfoCacheManager.getBookInfo(chapter.getBookId());
+        if (Objects.isNull(bookInfo)) {
+            throw new BusinessException(ErrorCodeEnum.BOOK_NOT_FOUND);
+        }
         if (!Objects.equals(bookInfo.getAuthorId(), UserHolder.getAuthorId())) {
             throw new BusinessException(ErrorCodeEnum.USER_UN_AUTH);
         }
@@ -556,6 +581,9 @@ public class BookServiceImpl implements BookService {
         BookChapterRespDto chapter = bookChapterCacheManager.getChapter(chapterId);
         // 2.查询小说信息
         BookInfoRespDto bookInfo = bookInfoCacheManager.getBookInfo(chapter.getBookId());
+        if (Objects.isNull(bookInfo)) {
+            return RestResp.fail(ErrorCodeEnum.BOOK_NOT_FOUND);
+        }
         // 校验该作品是否属于当前作家
         if (!Objects.equals(bookInfo.getAuthorId(), UserHolder.getAuthorId())) {
             return RestResp.fail(ErrorCodeEnum.USER_UN_AUTH);
@@ -617,6 +645,9 @@ public class BookServiceImpl implements BookService {
 
         // 查询小说信息
         BookInfoRespDto bookInfo = bookInfoCacheManager.getBookInfo(bookChapter.getBookId());
+        if (Objects.isNull(bookInfo)) {
+            throw new BusinessException(ErrorCodeEnum.BOOK_NOT_FOUND);
+        }
 
         // 组装数据并返回
         return RestResp.ok(BookContentAboutRespDto.builder()

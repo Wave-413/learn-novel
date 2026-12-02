@@ -26,6 +26,6 @@ public @interface Lock {
 
     long waitTime() default 3L;
 
-    ErrorCodeEnum failCode() default ErrorCodeEnum.OK;
+    ErrorCodeEnum failCode() default ErrorCodeEnum.USER_REQ_MANY;
 
 }

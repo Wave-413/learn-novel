@@ -11,6 +11,8 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.expression.Expression;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.common.TemplateParserContext;
@@ -30,14 +32,19 @@ import java.util.concurrent.TimeUnit;
  */
 @Aspect
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RequiredArgsConstructor
 public class LockAspect {
-    
+
     private final RedissonClient redissonClient;
 
     private static final String KEY_PREFIX = "Lock";
 
     private static final String KEY_SEPARATOR = "::";
+
+    private static final ExpressionParser EXPRESSION_PARSER = new SpelExpressionParser();
+
+    private static final TemplateParserContext TEMPLATE_PARSER_CONTEXT = new TemplateParserContext();
 
     @Around(value = "@annotation(io.github.xxyopen.novel.core.annotation.Lock)")
     @SneakyThrows
@@ -52,7 +59,9 @@ public class LockAspect {
             try {
                 return joinPoint.proceed();
             } finally {
-                rLock.unlock();
+                if (rLock.isLocked() && rLock.isHeldByCurrentThread()) {
+                    rLock.unlock();
+                }
             }
         }
         throw new BusinessException(lock.failCode());
@@ -65,22 +74,24 @@ public class LockAspect {
         }
         Parameter[] parameters = method.getParameters();
         for (int i = 0; i < parameters.length; i++) {
-            builder.append(KEY_SEPARATOR);
             if (parameters[i].isAnnotationPresent(Key.class)) {
                 Key key = parameters[i].getAnnotation(Key.class);
-                builder.append(parseKeyExpr(key.expr(), args[i]));
+                builder.append(KEY_SEPARATOR).append(parseKeyExpr(key.expr(), args[i]));
             }
         }
         return builder.toString();
     }
 
     private String parseKeyExpr(String expr, Object arg) {
+        if (arg == null) {
+            return "null";
+        }
         if (!StringUtils.hasText(expr)) {
             return arg.toString();
         }
-        ExpressionParser parser = new SpelExpressionParser();
-        Expression expression = parser.parseExpression(expr, new TemplateParserContext());
-        return expression.getValue(arg, String.class);
+        Expression expression = EXPRESSION_PARSER.parseExpression(expr, TEMPLATE_PARSER_CONTEXT);
+        String value = expression.getValue(arg, String.class);
+        return value != null ? value : "null";
     }
 
 }

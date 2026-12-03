@@ -29,6 +29,7 @@ import io.github.xxyopen.novel.manager.cache.*;
 import io.github.xxyopen.novel.manager.dao.UserDaoManager;
 import io.github.xxyopen.novel.manager.mq.AmqpMsgManager;
 import io.github.xxyopen.novel.manager.redis.BookVisitCountManager;
+import io.github.xxyopen.novel.manager.redis.UserReadHistoryManager;
 import io.github.xxyopen.novel.service.BookService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -81,6 +82,8 @@ public class BookServiceImpl implements BookService {
     private final UserConsumeLogMapper userConsumeLogMapper;
 
     private final BookVisitCountManager bookVisitCountManager;
+
+    private final UserReadHistoryManager userReadHistoryManager;
 
     private static final Integer REC_BOOK_COUNT = 4;
 
@@ -196,9 +199,10 @@ public class BookServiceImpl implements BookService {
         Long bookId = chapter.getBookId();
         Integer chapterNum = chapter.getChapterNum();
 
-        // 查询上一章信息并返回章节ID
+        // 查询上一章信息并返回章节ID（仅查 id，利用 uk_bookId_chapterNum 覆盖索引零回表）
         QueryWrapper<BookChapter> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq(DatabaseConsts.BookChapterTable.COLUMN_BOOK_ID, bookId)
+        queryWrapper.select(DatabaseConsts.CommonColumnEnum.ID.getName())
+            .eq(DatabaseConsts.BookChapterTable.COLUMN_BOOK_ID, bookId)
             .lt(DatabaseConsts.BookChapterTable.COLUMN_CHAPTER_NUM, chapterNum)
             .orderByDesc(DatabaseConsts.BookChapterTable.COLUMN_CHAPTER_NUM)
             .last(DatabaseConsts.SqlEnum.LIMIT_1.getSql());
@@ -216,9 +220,10 @@ public class BookServiceImpl implements BookService {
         Long bookId = chapter.getBookId();
         Integer chapterNum = chapter.getChapterNum();
 
-        // 查询下一章信息并返回章节ID
+        // 查询下一章信息并返回章节ID（仅查 id，利用 uk_bookId_chapterNum 覆盖索引零回表）
         QueryWrapper<BookChapter> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq(DatabaseConsts.BookChapterTable.COLUMN_BOOK_ID, bookId)
+        queryWrapper.select(DatabaseConsts.CommonColumnEnum.ID.getName())
+            .eq(DatabaseConsts.BookChapterTable.COLUMN_BOOK_ID, bookId)
             .gt(DatabaseConsts.BookChapterTable.COLUMN_CHAPTER_NUM, chapterNum)
             .orderByAsc(DatabaseConsts.BookChapterTable.COLUMN_CHAPTER_NUM)
             .last(DatabaseConsts.SqlEnum.LIMIT_1.getSql());
@@ -232,7 +237,11 @@ public class BookServiceImpl implements BookService {
     @Override
     public RestResp<List<BookChapterRespDto>> listChapters(Long bookId) {
         QueryWrapper<BookChapter> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq(DatabaseConsts.BookChapterTable.COLUMN_BOOK_ID, bookId)
+        queryWrapper.select(
+                DatabaseConsts.CommonColumnEnum.ID.getName(),
+                DatabaseConsts.BookChapterTable.COLUMN_CHAPTER_NAME,
+                DatabaseConsts.BookChapterTable.COLUMN_IS_VIP)
+            .eq(DatabaseConsts.BookChapterTable.COLUMN_BOOK_ID, bookId)
             .orderByAsc(DatabaseConsts.BookChapterTable.COLUMN_CHAPTER_NUM);
         return RestResp.ok(bookChapterMapper.selectList(queryWrapper).stream()
             .map(v -> BookChapterRespDto.builder()
@@ -648,6 +657,12 @@ public class BookServiceImpl implements BookService {
         BookInfoRespDto bookInfo = bookInfoCacheManager.getBookInfo(bookChapter.getBookId());
         if (Objects.isNull(bookInfo)) {
             throw new BusinessException(ErrorCodeEnum.BOOK_NOT_FOUND);
+        }
+
+        // 登录态阅读自动记录进度（写合并至 Redis，不阻塞正文返回）
+        Long userId = UserHolder.getUserId();
+        if (Objects.nonNull(userId)) {
+            userReadHistoryManager.recordReadProgress(userId, bookChapter.getBookId(), chapterId);
         }
 
         // 组装数据并返回

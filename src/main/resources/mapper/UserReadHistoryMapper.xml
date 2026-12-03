@@ -2,4 +2,16 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="io.github.xxyopen.novel.dao.mapper.UserReadHistoryMapper">
 
+    <insert id="batchUpsert">
+        insert into user_read_history (user_id, book_id, pre_content_id, create_time, update_time)
+        values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.userId}, #{item.bookId}, #{item.preContentId}, #{item.createTime}, #{item.updateTime})
+        </foreach>
+        on duplicate key update
+            pre_content_id = if(update_time is null or values(update_time) &gt;= update_time,
+                values(pre_content_id), pre_content_id),
+            update_time = if(update_time is null, values(update_time), greatest(update_time, values(update_time)))
+    </insert>
+
 </mapper>

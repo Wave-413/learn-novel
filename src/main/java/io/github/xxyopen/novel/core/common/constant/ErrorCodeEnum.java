@@ -105,6 +105,11 @@ public enum ErrorCodeEnum {
     BOOK_NOT_FOUND("A2002", "小说ID不存在"),
 
     /**
+     * 小说章节不存在
+     */
+    BOOK_CHAPTER_NOT_FOUND("A2003", "小说章节不存在"),
+
+    /**
      * 作家发布异常
      */
     AUTHOR_PUBLISH("A3000", "作家发布异常"),
@@ -113,6 +118,16 @@ public enum ErrorCodeEnum {
      * 小说名已存在
      */
     AUTHOR_BOOK_NAME_EXIST("A3001", "小说名已存在"),
+
+    /**
+     * AI 请求过于频繁
+     */
+    AI_RATE_LIMIT_EXCEEDED("A3101", "AI 请求过于频繁，请稍后再试"),
+
+    /**
+     * 今日 AI 调用额度已用完
+     */
+    AI_DAILY_QUOTA_EXCEEDED("A3102", "今日 AI 调用额度已用完，请明日再试"),
 
     /**
      * 用户上传文件异常
@@ -142,7 +157,12 @@ public enum ErrorCodeEnum {
     /**
      * 一级宏观错误码，中间件服务出错
      */
-    MIDDLEWARE_SERVICE_ERROR("C0100", "中间件服务出错");
+    MIDDLEWARE_SERVICE_ERROR("C0100", "中间件服务出错"),
+
+    /**
+     * AI 服务调用失败
+     */
+    AI_SERVICE_ERROR("C0201", "AI 服务调用失败，请稍后重试");
 
     /**
      * 错误码

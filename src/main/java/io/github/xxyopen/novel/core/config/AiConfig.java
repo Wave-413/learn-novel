@@ -2,10 +2,16 @@ package io.github.xxyopen.novel.core.config;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.reactive.JdkClientHttpConnector;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.reactive.function.client.WebClient;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
 
 /**
  * Ai 相关配置
@@ -14,6 +20,7 @@ import org.springframework.web.client.RestClient;
  * @date 2025/2/19
  */
 @Configuration
+@EnableConfigurationProperties(AiProperties.class)
 @Slf4j
 public class AiConfig {
 
@@ -37,6 +44,19 @@ public class AiConfig {
         // 读取超时时间
         factory.setReadTimeout(60000);
         return RestClient.builder().requestFactory(factory);
+    }
+
+    /**
+     * 为 Spring AI 流式调用提供干净的 WebClient.Builder，避免自动装配的 WebClient 继承
+     * 全局 spring.jackson.generator.write-numbers-as-strings=true 导致数值参数序列化为字符串被大模型网关拒绝
+     */
+    @Bean
+    public WebClient.Builder webClientBuilder() {
+        HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+        return WebClient.builder()
+            .clientConnector(new JdkClientHttpConnector(httpClient));
     }
 
     @Bean

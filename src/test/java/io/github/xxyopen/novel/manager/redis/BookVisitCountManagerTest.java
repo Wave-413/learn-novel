@@ -17,6 +17,7 @@ import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.core.DefaultTypedTuple;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
@@ -225,21 +226,25 @@ class BookVisitCountManagerTest {
         throws InterruptedException {
         when(stringRedisTemplate.opsForZSet()).thenReturn(zSetOperations);
 
-        // (a) 命中 ZSet 时应按 reverseRange 的排名顺序返回（不随 selectBatchIds 返回顺序打乱）
-        Set<String> orderedIds = new LinkedHashSet<>(List.of("2", "1"));
-        when(zSetOperations.reverseRange(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, 29L))
-            .thenReturn(orderedIds);
+        // (a) 命中 ZSet 时应按 reverseRangeWithScores 的排名顺序返回，并优先透传 ZSet 实时分值
+        Set<ZSetOperations.TypedTuple<String>> orderedTuples = new LinkedHashSet<>(List.of(
+            new DefaultTypedTuple<>("2", 520.0),
+            new DefaultTypedTuple<>("1", 105.0)
+        ));
+        when(zSetOperations.reverseRangeWithScores(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, 29L))
+            .thenReturn(orderedTuples);
         BookInfo book1 = buildBookInfo(1L, 100L, 1000);
         BookInfo book2 = buildBookInfo(2L, 500L, 2000);
         when(bookInfoMapper.selectBatchIds(List.of(2L, 1L))).thenReturn(List.of(book1, book2));
 
         List<BookRankRespDto> rankList = bookVisitCountManager.listVisitRankBooks(30);
         assertThat(rankList).extracting(BookRankRespDto::getId).containsExactly(2L, 1L);
+        assertThat(rankList).extracting(BookRankRespDto::getVisitCount).containsExactly(520L, 105L);
 
         // (b) ZSet 为空时触发分布式锁 + Double-Check 冷启动从 MySQL 加载预热
-        when(zSetOperations.reverseRange(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, 29L))
+        when(zSetOperations.reverseRangeWithScores(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, 29L))
             .thenReturn(Collections.emptySet())
-            .thenReturn(orderedIds);
+            .thenReturn(orderedTuples);
         when(redissonClient.getLock(CacheConsts.BOOK_VISIT_RANK_INIT_LOCK_KEY)).thenReturn(rLock);
         when(rLock.tryLock(3L, TimeUnit.SECONDS)).thenReturn(true);
         when(rLock.isLocked()).thenReturn(true);
@@ -253,7 +258,7 @@ class BookVisitCountManagerTest {
         verify(rLock).unlock();
 
         // (c) Redis 异常时降级回 BookRankCacheManager
-        when(zSetOperations.reverseRange(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, 29L))
+        when(zSetOperations.reverseRangeWithScores(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, 29L))
             .thenThrow(new QueryTimeoutException("Redis timeout"));
         BookRankRespDto fallbackDto = new BookRankRespDto();
         fallbackDto.setId(99L);
@@ -288,10 +293,11 @@ class BookVisitCountManagerTest {
     @Test
     void listVisitRankBooksShouldSkipDbOnDoubleCheckHit() throws InterruptedException {
         when(stringRedisTemplate.opsForZSet()).thenReturn(zSetOperations);
-        Set<String> orderedIds = new LinkedHashSet<>(List.of("2"));
-        when(zSetOperations.reverseRange(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, 29L))
+        Set<ZSetOperations.TypedTuple<String>> orderedTuples = new LinkedHashSet<>(
+            List.of(new DefaultTypedTuple<>("2", 500.0)));
+        when(zSetOperations.reverseRangeWithScores(CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, 29L))
             .thenReturn(Collections.emptySet())
-            .thenReturn(orderedIds);
+            .thenReturn(orderedTuples);
         when(redissonClient.getLock(CacheConsts.BOOK_VISIT_RANK_INIT_LOCK_KEY)).thenReturn(rLock);
         when(rLock.tryLock(3L, TimeUnit.SECONDS)).thenReturn(true);
         when(rLock.isLocked()).thenReturn(true);

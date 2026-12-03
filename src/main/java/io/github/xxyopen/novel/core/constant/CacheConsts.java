@@ -173,6 +173,36 @@ public class CacheConsts {
         REDIS_CACHE_PREFIX + "mq:es:version:";
 
     /**
+     * 作家 AI 助手滑动窗口限流 ZSet Key 前缀
+     */
+    public static final String AI_RATE_LIMIT_KEY_PREFIX =
+        REDIS_CACHE_PREFIX + "ai:rateLimit:";
+
+    /**
+     * 作家 AI 助手每日调用额度 Key 前缀
+     */
+    public static final String AI_DAILY_QUOTA_KEY_PREFIX =
+        REDIS_CACHE_PREFIX + "ai:dailyQuota:";
+
+    /**
+     * 用户实时阅读进度 Hash KEY 前缀（Field: bookId, Value: chapterId:epochMillis）
+     */
+    public static final String USER_READ_HISTORY_HASH_KEY_PREFIX =
+        REDIS_CACHE_PREFIX + "user:readHistory:";
+
+    /**
+     * 用户阅读进度待刷盘脏写合并 Hash KEY（Field: userId:bookId, Value: chapterId:epochMillis）
+     */
+    public static final String USER_READ_HISTORY_DIRTY_KEY =
+        REDIS_CACHE_PREFIX + "user:readHistory:dirty";
+
+    /**
+     * 用户阅读进度刷盘临时快照 Hash KEY 前缀
+     */
+    public static final String USER_READ_HISTORY_FLUSHING_KEY_PREFIX =
+        REDIS_CACHE_PREFIX + "user:readHistory:flushing::";
+
+    /**
      * 缓存配置常量
      */
     public enum CacheEnum {

@@ -2,4 +2,32 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="io.github.xxyopen.novel.dao.mapper.UserBookshelfMapper">
 
+    <insert id="upsertBookshelf" parameterType="io.github.xxyopen.novel.dao.entity.UserBookshelf">
+        insert into user_bookshelf (user_id, book_id, pre_content_id, create_time, update_time)
+        values (#{userId}, #{bookId}, #{preContentId}, #{createTime}, #{updateTime})
+        on duplicate key update
+            pre_content_id = if(values(pre_content_id) is not null, values(pre_content_id), pre_content_id),
+            update_time = values(update_time)
+    </insert>
+
+    <update id="batchSyncPreContentId">
+        update user_bookshelf
+        set pre_content_id =
+        <foreach collection="list" item="item" open="case" close="else pre_content_id end">
+            when user_id = #{item.userId} and book_id = #{item.bookId}
+                 and (update_time is null or update_time &lt;= #{item.updateTime})
+            then #{item.preContentId}
+        </foreach>
+        , update_time =
+        <foreach collection="list" item="item" open="case" close="else update_time end">
+            when user_id = #{item.userId} and book_id = #{item.bookId}
+                 and (update_time is null or update_time &lt;= #{item.updateTime})
+            then #{item.updateTime}
+        </foreach>
+        where (user_id, book_id) in
+        <foreach collection="list" item="item" open="(" separator="," close=")">
+            (#{item.userId}, #{item.bookId})
+        </foreach>
+    </update>
+
 </mapper>

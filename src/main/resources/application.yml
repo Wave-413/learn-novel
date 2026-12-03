@@ -16,10 +16,10 @@ spring:
     multipart:
       # 上传文件最大大小
       max-file-size: 5MB
-  # 启用虚拟线程
+  # 启用虚拟线程（支持通过 VIRTUAL_THREADS_ENABLED 环境变量一键切换平台线程对比压测）
   threads:
     virtual:
-      enabled: true
+      enabled: ${VIRTUAL_THREADS_ENABLED:true}
   # 即使所有的用户线程（包括虚拟线程）都是守护线程的情况下，JVM 也不会立即退出，
   # Spring Boot 官方建议在开启虚拟线程时设置该属性
   main:
@@ -262,6 +262,13 @@ novel:
     batch-size: 100
     # 实时点击榜冷启动预热加载的书籍数量
     rank-init-size: 100
+  read-history:
+    # 阅读进度增量定时刷盘间隔（毫秒），默认 30 秒
+    flush-interval-ms: 30000
+    # 单次批量刷盘用户阅读记录上限
+    batch-size: 100
+    # 用户实时阅读进度 Hash 缓存 TTL（天）
+    cache-ttl-days: 7
   flow-limit:
     # 是否开启 Sentinel 限流拦截器（压测时可通过环境变量 FLOW_LIMIT_ENABLED=false 临时关闭）
     enabled: ${FLOW_LIMIT_ENABLED:true}
@@ -274,6 +281,19 @@ novel:
     consumer-max-retry-attempts: 3
     # 消费者本地重试基础退避时长（毫秒）
     consumer-retry-backoff-ms: 1000
+  ai:
+    # 单用户时间窗口内最大 AI 调用次数
+    rate-limit-per-minute: ${AI_RATE_LIMIT_PER_MINUTE:10}
+    # 限流滑动窗口长度（秒）
+    rate-limit-window-seconds: ${AI_RATE_LIMIT_WINDOW_SECONDS:60}
+    # 单用户每日最大 AI 调用额度
+    daily-quota-limit: ${AI_DAILY_QUOTA_LIMIT:50}
+    # 单次输入最大字符数
+    max-input-length: ${AI_MAX_INPUT_LENGTH:4000}
+    # 续写自动拼接的前文上下文最大字符数
+    context-max-chars: ${AI_CONTEXT_MAX_CHARS:1500}
+    # SSE 流式连接超时时间（毫秒）
+    sse-timeout-ms: ${AI_SSE_TIMEOUT_MS:120000}
 
 
 --- #------------------- dev 特定配置---------------------------

@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.xxyopen.novel.core.common.constant.ErrorCodeEnum;
 import io.github.xxyopen.novel.core.common.resp.RestResp;
 import io.github.xxyopen.novel.core.common.util.IpUtils;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
@@ -70,6 +71,10 @@ public class FlowLimitInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response,
         Object handler) throws Exception {
+        // SseEmitter 等异步响应收尾派发不重复消耗限流配额
+        if (DispatcherType.ASYNC.equals(request.getDispatcherType())) {
+            return true;
+        }
         String ip = IpUtils.getRealIp(request);
         Entry entry = null;
         try {

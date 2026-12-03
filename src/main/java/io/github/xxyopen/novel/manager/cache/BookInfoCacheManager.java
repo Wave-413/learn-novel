@@ -225,7 +225,8 @@ public class BookInfoCacheManager {
         value = CacheConsts.LAST_UPDATE_BOOK_ID_LIST_CACHE_NAME)
     public List<Long> getLastUpdateIdList(Long categoryId) {
         QueryWrapper<BookInfo> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq(DatabaseConsts.BookTable.COLUMN_CATEGORY_ID, categoryId)
+        queryWrapper.select(DatabaseConsts.CommonColumnEnum.ID.getName())
+            .eq(DatabaseConsts.BookTable.COLUMN_CATEGORY_ID, categoryId)
             .gt(DatabaseConsts.BookTable.COLUMN_WORD_COUNT, 0)
             .orderByDesc(DatabaseConsts.BookTable.COLUMN_LAST_CHAPTER_UPDATE_TIME)
             .last(DatabaseConsts.SqlEnum.LIMIT_500.getSql());

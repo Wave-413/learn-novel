@@ -49,6 +49,25 @@ public class DatabaseConsts {
 
         public static final String COLUMN_BOOK_ID = "book_id";
 
+        public static final String COLUMN_PRE_CONTENT_ID = "pre_content_id";
+
+    }
+
+    /**
+     * 用户阅读历史表
+     */
+    public static class UserReadHistoryTable {
+
+        private UserReadHistoryTable() {
+            throw new IllegalStateException(SystemConfigConsts.CONST_INSTANCE_EXCEPTION_MSG);
+        }
+
+        public static final String COLUMN_USER_ID = "user_id";
+
+        public static final String COLUMN_BOOK_ID = "book_id";
+
+        public static final String COLUMN_PRE_CONTENT_ID = "pre_content_id";
+
     }
 
     /**
@@ -112,6 +131,10 @@ public class DatabaseConsts {
         public static final String COLUMN_BOOK_ID = "book_id";
 
         public static final String COLUMN_CHAPTER_NUM = "chapter_num";
+
+        public static final String COLUMN_CHAPTER_NAME = "chapter_name";
+
+        public static final String COLUMN_IS_VIP = "is_vip";
 
         public static final String COLUMN_LAST_CHAPTER_UPDATE_TIME = "last_chapter_update_time";
 

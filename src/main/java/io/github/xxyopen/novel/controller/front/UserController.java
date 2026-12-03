@@ -6,13 +6,17 @@ import io.github.xxyopen.novel.core.common.resp.PageRespDto;
 import io.github.xxyopen.novel.core.common.resp.RestResp;
 import io.github.xxyopen.novel.core.constant.ApiRouterConsts;
 import io.github.xxyopen.novel.core.constant.SystemConfigConsts;
+import io.github.xxyopen.novel.dto.req.BookshelfAddReqDto;
+import io.github.xxyopen.novel.dto.req.ReadHistorySaveReqDto;
 import io.github.xxyopen.novel.dto.req.UserCommentReqDto;
 import io.github.xxyopen.novel.dto.req.UserInfoUptReqDto;
 import io.github.xxyopen.novel.dto.req.UserLoginReqDto;
 import io.github.xxyopen.novel.dto.req.UserRegisterReqDto;
+import io.github.xxyopen.novel.dto.resp.UserBookshelfRespDto;
 import io.github.xxyopen.novel.dto.resp.UserCommentRespDto;
 import io.github.xxyopen.novel.dto.resp.UserInfoRespDto;
 import io.github.xxyopen.novel.dto.resp.UserLoginRespDto;
+import io.github.xxyopen.novel.dto.resp.UserReadHistoryRespDto;
 import io.github.xxyopen.novel.dto.resp.UserRegisterRespDto;
 import io.github.xxyopen.novel.service.BookService;
 import io.github.xxyopen.novel.service.UserService;
@@ -132,6 +136,72 @@ public class UserController {
     @GetMapping("bookshelf_status")
     public RestResp<Integer> getBookshelfStatus(@Parameter(description = "小说ID") String bookId) {
         return userService.getBookshelfStatus(UserHolder.getUserId(), bookId);
+    }
+
+    /**
+     * 加入书架接口
+     */
+    @Operation(summary = "加入书架接口")
+    @PostMapping("bookshelf")
+    public RestResp<Void> addToBookshelf(@Valid @RequestBody BookshelfAddReqDto dto) {
+        return userService.addToBookshelf(UserHolder.getUserId(), dto);
+    }
+
+    /**
+     * 移出书架接口
+     */
+    @Operation(summary = "移出书架接口")
+    @DeleteMapping("bookshelf/{bookId}")
+    public RestResp<Void> removeFromBookshelf(
+        @Parameter(description = "小说ID") @PathVariable Long bookId) {
+        return userService.removeFromBookshelf(UserHolder.getUserId(), bookId);
+    }
+
+    /**
+     * 分页查询用户书架接口
+     */
+    @Operation(summary = "分页查询用户书架接口")
+    @GetMapping("bookshelf")
+    public RestResp<PageRespDto<UserBookshelfRespDto>> listBookshelf(PageReqDto pageReqDto) {
+        return userService.listBookshelf(UserHolder.getUserId(), pageReqDto);
+    }
+
+    /**
+     * 保存阅读进度接口
+     */
+    @Operation(summary = "保存阅读进度接口")
+    @PostMapping("read_history")
+    public RestResp<Void> saveReadHistory(@Valid @RequestBody ReadHistorySaveReqDto dto) {
+        return userService.saveReadHistory(UserHolder.getUserId(), dto);
+    }
+
+    /**
+     * 分页查询用户阅读历史接口
+     */
+    @Operation(summary = "分页查询用户阅读历史接口")
+    @GetMapping("read_history")
+    public RestResp<PageRespDto<UserReadHistoryRespDto>> listReadHistory(PageReqDto pageReqDto) {
+        return userService.listReadHistory(UserHolder.getUserId(), pageReqDto);
+    }
+
+    /**
+     * 查询单本书最近阅读进度接口
+     */
+    @Operation(summary = "查询单本书最近阅读进度接口")
+    @GetMapping("read_history/{bookId}")
+    public RestResp<UserReadHistoryRespDto> getReadHistory(
+        @Parameter(description = "小说ID") @PathVariable Long bookId) {
+        return userService.getReadHistory(UserHolder.getUserId(), bookId);
+    }
+
+    /**
+     * 删除指定书籍阅读历史接口
+     */
+    @Operation(summary = "删除指定书籍阅读历史接口")
+    @DeleteMapping("read_history/{bookId}")
+    public RestResp<Void> deleteReadHistory(
+        @Parameter(description = "小说ID") @PathVariable Long bookId) {
+        return userService.deleteReadHistory(UserHolder.getUserId(), bookId);
     }
 
     /**

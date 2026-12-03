@@ -76,6 +76,7 @@ public class BookRankCacheManager {
             respDto.setLastChapterName(v.getLastChapterName());
             respDto.setLastChapterUpdateTime(v.getLastChapterUpdateTime());
             respDto.setWordCount(v.getWordCount());
+            respDto.setVisitCount(v.getVisitCount());
             return respDto;
         }).toList();
     }

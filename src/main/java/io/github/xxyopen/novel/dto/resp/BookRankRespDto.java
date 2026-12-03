@@ -69,6 +69,12 @@ public class BookRankRespDto implements Serializable {
     private Integer wordCount;
 
     /**
+     * 点击量
+     */
+    @Schema(description = "点击量")
+    private Long visitCount;
+
+    /**
      * 最新章节名
      */
     @Schema(description = "最新章节名")

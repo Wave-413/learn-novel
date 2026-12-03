@@ -25,6 +25,7 @@ import org.springframework.util.CollectionUtils;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -174,23 +175,31 @@ public class BookVisitCountManager {
         int limit = topN > 0 ? topN : DEFAULT_TOP_N;
         try {
             ZSetOperations<String, String> zSetOps = stringRedisTemplate.opsForZSet();
-            Set<String> topIdStrings = zSetOps.reverseRange(
+            Set<ZSetOperations.TypedTuple<String>> topTuples = zSetOps.reverseRangeWithScores(
                 CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, limit - 1L);
-            if (CollectionUtils.isEmpty(topIdStrings)) {
+            if (CollectionUtils.isEmpty(topTuples)) {
                 initVisitRankZSet();
-                topIdStrings = zSetOps.reverseRange(
+                topTuples = zSetOps.reverseRangeWithScores(
                     CacheConsts.BOOK_VISIT_RANK_ZSET_KEY, 0, limit - 1L);
             }
-            if (CollectionUtils.isEmpty(topIdStrings)) {
+            if (CollectionUtils.isEmpty(topTuples)) {
                 return Collections.emptyList();
             }
 
-            List<Long> orderedBookIds = new ArrayList<>(topIdStrings.size());
-            for (String idStr : topIdStrings) {
+            List<Long> orderedBookIds = new ArrayList<>(topTuples.size());
+            Map<Long, Long> liveVisitCountMap = new HashMap<>(topTuples.size());
+            for (ZSetOperations.TypedTuple<String> tuple : topTuples) {
+                if (tuple == null || tuple.getValue() == null) {
+                    continue;
+                }
                 try {
-                    orderedBookIds.add(Long.parseLong(idStr));
+                    Long bookId = Long.parseLong(tuple.getValue());
+                    orderedBookIds.add(bookId);
+                    if (tuple.getScore() != null) {
+                        liveVisitCountMap.put(bookId, Math.round(tuple.getScore()));
+                    }
                 } catch (NumberFormatException ignored) {
-                    log.warn("实时点击榜中存在非法 bookId 成员: {}", idStr);
+                    log.warn("实时点击榜中存在非法 bookId 成员: {}", tuple.getValue());
                 }
             }
             if (orderedBookIds.isEmpty()) {
@@ -208,7 +217,12 @@ public class BookVisitCountManager {
             for (Long bookId : orderedBookIds) {
                 BookInfo bookInfo = bookInfoMap.get(bookId);
                 if (bookInfo != null) {
-                    result.add(toBookRankRespDto(bookInfo));
+                    BookRankRespDto dto = toBookRankRespDto(bookInfo);
+                    Long liveScore = liveVisitCountMap.get(bookId);
+                    if (liveScore != null) {
+                        dto.setVisitCount(liveScore);
+                    }
+                    result.add(dto);
                 }
             }
             return result;
@@ -352,6 +366,7 @@ public class BookVisitCountManager {
         respDto.setLastChapterName(book.getLastChapterName());
         respDto.setLastChapterUpdateTime(book.getLastChapterUpdateTime());
         respDto.setWordCount(book.getWordCount());
+        respDto.setVisitCount(book.getVisitCount());
         return respDto;
     }
 

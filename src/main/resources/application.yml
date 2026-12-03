@@ -96,14 +96,24 @@ spring:
   rabbitmq:
     addresses: "amqp://${RABBITMQ_USERNAME:novel}:${RABBITMQ_PASSWORD:novel123456}@${RABBITMQ_HOST:localhost}:${RABBITMQ_PORT:5672}"
     virtual-host: ${RABBITMQ_VHOST:novel}
+    publisher-confirm-type: correlated
+    publisher-returns: true
     template:
+      mandatory: true
       retry:
         # 开启重试
         enabled: true
         # 最大重试次数
         max-attempts: 3
         # 第一次和第二次重试之间的持续时间
-        initial-interval: "3s"
+        initial-interval: "1s"
+        multiplier: 2.0
+        max-interval: "5s"
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 10
+        default-requeue-rejected: false
 
 # XXL-JOB 配置
 xxl:
@@ -153,9 +163,9 @@ management:
     # 通过 HTTP 公开的 Web 端点
     web:
       exposure:
-        # 仅公开健康检查和基本信息，避免 heapdump/env/beans/configprops/mappings 等
+        # 仅公开健康检查、基本信息和 MQ 补偿运维端点，避免 heapdump/env/beans/configprops/mappings 等
         # 敏感端点随同固定的源码内置凭据一起暴露
-        include: health,info
+        include: health,info,mq-compensate
   # 端点启用配置
   endpoint:
     logfile:
@@ -255,6 +265,15 @@ novel:
   flow-limit:
     # 是否开启 Sentinel 限流拦截器（压测时可通过环境变量 FLOW_LIMIT_ENABLED=false 临时关闭）
     enabled: ${FLOW_LIMIT_ENABLED:true}
+  mq:
+    # 生产者发送失败补偿扫描间隔（毫秒），默认 30 秒
+    publish-compensate-interval-ms: 30000
+    # 生产者补偿最大重试次数，超限转入死信告警池
+    publish-max-retry: 5
+    # 消费者本地同步 ES 最大重试次数，耗尽后 Nack 转入 DLQ
+    consumer-max-retry-attempts: 3
+    # 消费者本地重试基础退避时长（毫秒）
+    consumer-retry-backoff-ms: 1000
 
 
 --- #------------------- dev 特定配置---------------------------

@@ -143,6 +143,36 @@ public class CacheConsts {
     public static final String CACHE_NULL_VALUE = "NULL";
 
     /**
+     * MQ 生产者投递失败补偿池 Hash KEY（Field: messageId, Value: FailedPublishRecord JSON）
+     */
+    public static final String MQ_PUBLISH_FAIL_POOL_KEY =
+        REDIS_CACHE_PREFIX + "mq:publishFailPool";
+
+    /**
+     * MQ 生产者投递失败重试调度 ZSet KEY（Member: messageId, Score: nextRetryTimeMillis）
+     */
+    public static final String MQ_PUBLISH_FAIL_RETRY_ZSET_KEY =
+        REDIS_CACHE_PREFIX + "mq:publishFailRetryZSet";
+
+    /**
+     * MQ 生产者投递超限死信告警池 Hash KEY（Field: messageId, Value: FailedPublishRecord JSON）
+     */
+    public static final String MQ_PUBLISH_DEAD_POOL_KEY =
+        REDIS_CACHE_PREFIX + "mq:publishDeadPool";
+
+    /**
+     * ES 同步消费幂等记录 Key 前缀（Value: PROCESSING / DONE）
+     */
+    public static final String MQ_BOOK_ES_CONSUMED_KEY_PREFIX =
+        REDIS_CACHE_PREFIX + "mq:es:consumed:";
+
+    /**
+     * ES 同步书籍最新事件版本号（eventTimestamp）Key 前缀，防止乱序覆盖
+     */
+    public static final String MQ_BOOK_ES_VERSION_KEY_PREFIX =
+        REDIS_CACHE_PREFIX + "mq:es:version:";
+
+    /**
      * 缓存配置常量
      */
     public enum CacheEnum {

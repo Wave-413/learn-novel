@@ -11,6 +11,7 @@ import io.github.xxyopen.novel.core.common.exception.BusinessException;
 import io.github.xxyopen.novel.core.common.req.PageReqDto;
 import io.github.xxyopen.novel.core.common.resp.PageRespDto;
 import io.github.xxyopen.novel.core.common.resp.RestResp;
+import io.github.xxyopen.novel.core.constant.AmqpConsts;
 import io.github.xxyopen.novel.core.constant.DatabaseConsts;
 import io.github.xxyopen.novel.dao.entity.*;
 import io.github.xxyopen.novel.dao.mapper.BookChapterMapper;
@@ -408,12 +409,12 @@ public class BookServiceImpl implements BookService {
         newBookInfo.setLastChapterName(newBookChapter.getChapterName());
         newBookInfo.setLastChapterUpdateTime(LocalDateTime.now());
         newBookInfo.setWordCount(bookInfo.getWordCount() + newBookChapter.getWordCount());
-        newBookChapter.setUpdateTime(LocalDateTime.now());
+        newBookInfo.setUpdateTime(LocalDateTime.now());
         bookInfoMapper.updateById(newBookInfo);
         //  b) 清除小说信息缓存
         bookInfoCacheManager.evictBookInfoCache(dto.getBookId());
         //  c) 发送小说信息更新的 MQ 消息
-        amqpMsgManager.sendBookChangeMsg(dto.getBookId());
+        amqpMsgManager.sendBookChangeMsg(dto.getBookId(), AmqpConsts.BookChangeMq.EVENT_CHAPTER_SAVE);
         return RestResp.ok();
     }
 
@@ -550,7 +551,7 @@ public class BookServiceImpl implements BookService {
         // 8.清理小说信息缓存
         bookInfoCacheManager.evictBookInfoCache(chapter.getBookId());
         // 9.发送小说信息更新的 MQ 消息
-        amqpMsgManager.sendBookChangeMsg(chapter.getBookId());
+        amqpMsgManager.sendBookChangeMsg(chapter.getBookId(), AmqpConsts.BookChangeMq.EVENT_CHAPTER_DELETE);
         return RestResp.ok();
     }
 
@@ -622,7 +623,7 @@ public class BookServiceImpl implements BookService {
         // 8.清理小说信息缓存
         bookInfoCacheManager.evictBookInfoCache(chapter.getBookId());
         // 9.发送小说信息更新的 MQ 消息
-        amqpMsgManager.sendBookChangeMsg(chapter.getBookId());
+        amqpMsgManager.sendBookChangeMsg(chapter.getBookId(), AmqpConsts.BookChangeMq.EVENT_CHAPTER_UPDATE);
         return RestResp.ok();
     }
 

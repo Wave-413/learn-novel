@@ -122,8 +122,9 @@ public class EsBookDto {
                 .workDirection(bookInfo.getWorkDirection())
                 .lastChapterId(bookInfo.getLastChapterId())
                 .lastChapterName(bookInfo.getLastChapterName())
-                .lastChapterUpdateTime(bookInfo.getLastChapterUpdateTime()
-                        .toInstant(ZoneOffset.ofHours(8)).toEpochMilli())
+                .lastChapterUpdateTime(bookInfo.getLastChapterUpdateTime() == null ? null
+                        : bookInfo.getLastChapterUpdateTime()
+                                .toInstant(ZoneOffset.ofHours(8)).toEpochMilli())
                 .build();
     }
 

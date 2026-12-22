@@ -51,3 +51,15 @@ application-local.yaml
 jmeter.log
 doc/benchmarks/*.jtl
 doc/benchmarks/report-*/
+
+### Obsidian & Third-Party Study Notes ###
+.obsidian/
+doc/notes/mianzhanixi/
+
+### Personal Resume, Interview Prep & Diagnostics ###
+doc/resume/
+doc/internship-24day-plan.md
+doc/notes/title/
+doc/notes/workbench/
+arthas-output/
+.workbuddy/

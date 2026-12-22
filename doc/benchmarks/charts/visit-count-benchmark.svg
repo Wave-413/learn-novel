@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 380" width="920" height="380" role="img" aria-label="点击量高并发写合并 JMeter 压测对比">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+      .title { font-size: 18px; font-weight: 700; fill: #1e3a5f; }
+      .subtitle { font-size: 12px; fill: #64748b; }
+      .card-label { font-size: 12px; font-weight: 600; fill: #475569; }
+      .kpi-big-blue { font-size: 24px; font-weight: 700; fill: #2563eb; }
+      .kpi-big-green { font-size: 24px; font-weight: 700; fill: #059669; }
+      .kpi-accent { font-size: 13px; font-weight: 700; fill: #059669; }
+      .kpi-sub { font-size: 11px; fill: #64748b; }
+      .axis-label { font-size: 11.5px; fill: #334155; font-weight: 600; }
+      .val-label { font-size: 11.5px; font-weight: 700; fill: #1e293b; }
+      .val-before { font-size: 11px; font-weight: 600; fill: #64748b; }
+      .legend { font-size: 11.5px; fill: #475569; }
+      .section-title { font-size: 13px; font-weight: 700; fill: #1e3a5f; }
+      .footer { font-size: 10.5px; fill: #94a3b8; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="920" height="380" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="36" class="font title">点击量高并发写合并 JMeter 压测对比（100 线程 × 60s）</text>
+  <text x="28" y="56" class="font subtitle">POST /api/front/book/visit ｜ FLOW_LIMIT_ENABLED=false ｜ 业务断言 "code":"00000" ｜ 改造前后 Error% 均为 0.00%</text>
+
+  <!-- Legend -->
+  <rect x="676" y="24" width="12" height="12" rx="2" fill="#94a3b8"/>
+  <text x="694" y="34" class="font legend">改造前 (直写 MySQL)</text>
+  <rect x="676" y="42" width="12" height="12" rx="2" fill="#2563eb"/>
+  <text x="694" y="52" class="font legend">改造后 (Redis Hash + Lua)</text>
+
+  <line x1="28" y1="68" x2="892" y2="68" stroke="#f1f5f9" stroke-width="1.5"/>
+
+  <!-- KPI Cards Row -->
+  <rect x="28" y="84" width="276" height="82" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="106" class="font card-label">吞吐量 (Throughput / QPS)</text>
+  <text x="44" y="136" class="font kpi-big-blue">21,801.7 <tspan font-size="13" font-weight="600" fill="#64748b">/s</tspan></text>
+  <text x="196" y="135" class="font kpi-accent">↑ 10.96× 提升</text>
+  <text x="44" y="155" class="font kpi-sub">改造前 1,988.7 /s ｜ 样本 119,417 → 1,307,123</text>
+
+  <rect x="322" y="84" width="276" height="82" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="338" y="106" class="font card-label">P99 尾延迟 (99th Percentile)</text>
+  <text x="338" y="136" class="font kpi-big-green">6.0 <tspan font-size="13" font-weight="600" fill="#64748b">ms</tspan></text>
+  <text x="424" y="135" class="font kpi-accent">↓ 94.1% 降低</text>
+  <text x="338" y="155" class="font kpi-sub">改造前 101.0 ms ｜ Max 364.0 → 27.0 ms</text>
+
+  <rect x="616" y="84" width="276" height="82" rx="8" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1"/>
+  <text x="632" y="106" class="font card-label">60s InnoDB 行锁等待净增量</text>
+  <text x="632" y="136" class="font kpi-big-green">0 <tspan font-size="13" font-weight="600" fill="#64748b">次</tspan></text>
+  <text x="698" y="135" class="font kpi-accent">✓ 竞争清零</text>
+  <text x="632" y="155" class="font kpi-sub">改造前 235,205 次 (累计等锁 910.4s)</text>
+
+  <!-- Left Chart: QPS -->
+  <text x="28" y="198" class="font section-title">吞吐量对比 (QPS，越高越好)</text>
+  <line x1="28" y1="208" x2="432" y2="208" stroke="#e2e8f0" stroke-width="1"/>
+
+  <text x="28" y="242" class="font axis-label">改造前</text>
+  <rect x="86" y="226" width="28" height="24" rx="4" fill="#94a3b8"/>
+  <text x="122" y="243" class="font val-before">1,988.7 /s</text>
+
+  <text x="28" y="284" class="font axis-label">改造后</text>
+  <rect x="86" y="268" width="280" height="24" rx="4" fill="#2563eb"/>
+  <text x="374" y="285" class="font val-label">21,801.7 /s</text>
+
+  <line x1="86" y1="310" x2="366" y2="310" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="86" y="326" class="font footer" text-anchor="start">0</text>
+  <text x="226" y="326" class="font footer" text-anchor="middle">10,900</text>
+  <text x="366" y="326" class="font footer" text-anchor="end">21,800 QPS</text>
+
+  <!-- Right Chart: Latency Breakdown -->
+  <text x="488" y="198" class="font section-title">响应延迟分布对比 (ms，越低越好)</text>
+  <line x1="488" y1="208" x2="892" y2="208" stroke="#e2e8f0" stroke-width="1"/>
+
+  <text x="488" y="233" class="font axis-label">Average</text>
+  <rect x="556" y="220" width="129" height="10" rx="2" fill="#94a3b8"/>
+  <text x="692" y="229" class="font val-before">48.2 ms</text>
+  <rect x="556" y="233" width="12" height="10" rx="2" fill="#10b981"/>
+  <text x="575" y="242" class="font val-label">4.4 ms</text>
+
+  <text x="488" y="268" class="font axis-label">P95</text>
+  <rect x="556" y="255" width="160" height="10" rx="2" fill="#94a3b8"/>
+  <text x="723" y="264" class="font val-before">60.0 ms</text>
+  <rect x="556" y="268" width="14" height="10" rx="2" fill="#10b981"/>
+  <text x="577" y="277" class="font val-label">5.0 ms</text>
+
+  <text x="488" y="303" class="font axis-label">P99</text>
+  <rect x="556" y="290" width="265" height="10" rx="2" fill="#94a3b8"/>
+  <text x="828" y="299" class="font val-before">101.0 ms</text>
+  <rect x="556" y="303" width="16" height="10" rx="2" fill="#10b981"/>
+  <text x="579" y="312" class="font val-label">6.0 ms</text>
+
+  <line x1="556" y1="324" x2="821" y2="324" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="556" y="338" class="font footer" text-anchor="start">0</text>
+  <text x="688" y="338" class="font footer" text-anchor="middle">50</text>
+  <text x="821" y="338" class="font footer" text-anchor="end">101 ms</text>
+
+  <!-- Footer -->
+  <text x="28" y="362" class="font footer">数据来源：JMeter Non-GUI report-visit-before/after statistics.json 与 MySQL SHOW GLOBAL STATUS LIKE 'Innodb_row_lock%' 实测快照</text>
+</svg>

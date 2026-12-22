@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 390" width="920" height="390" role="img" aria-label="10 万行测试库慢 SQL 联合覆盖索引优化对比">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+      .title { font-size: 18px; font-weight: 700; fill: #1e3a5f; }
+      .subtitle { font-size: 12px; fill: #64748b; }
+      .row-title { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .row-sub { font-size: 10.5px; fill: #64748b; }
+      .val-before { font-size: 11px; font-weight: 600; fill: #64748b; }
+      .val-after { font-size: 11px; font-weight: 700; fill: #059669; }
+      .badge-blue { font-size: 11.5px; font-weight: 700; fill: #1d4ed8; }
+      .badge-green { font-size: 11.5px; font-weight: 700; fill: #15803d; }
+      .legend { font-size: 11.5px; fill: #475569; }
+      .footer { font-size: 10.5px; fill: #94a3b8; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="920" height="390" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="36" class="font title">10 万行测试库慢 SQL 联合 / 覆盖索引优化对比（EXPLAIN ANALYZE）</text>
+  <text x="28" y="56" class="font subtitle">MySQL 8.4.10 隔离基准库（100,000 行/表）｜ 落地 8 个联合/覆盖索引并裁剪 SELECT 列实现 Using index 零回表</text>
+
+  <!-- Legend -->
+  <rect x="652" y="24" width="12" height="12" rx="2" fill="#94a3b8"/>
+  <text x="670" y="34" class="font legend">优化前执行耗时 (ms)</text>
+  <rect x="652" y="42" width="12" height="12" rx="2" fill="#10b981"/>
+  <text x="670" y="52" class="font legend">优化后执行耗时 (ms，越短越快)</text>
+
+  <line x1="28" y1="68" x2="892" y2="68" stroke="#f1f5f9" stroke-width="1.5"/>
+
+  <!-- Gridlines (x=270..750 => width 480px represents 0..20ms linear scale) -->
+  <g stroke="#f1f5f9" stroke-width="1">
+    <line x1="270" y1="84" x2="270" y2="332"/>
+    <line x1="390" y1="84" x2="390" y2="332"/>
+    <line x1="510" y1="84" x2="510" y2="332"/>
+    <line x1="630" y1="84" x2="630" y2="332"/>
+    <line x1="750" y1="84" x2="750" y2="332"/>
+  </g>
+  <text x="270" y="348" class="font footer" text-anchor="middle">0 ms</text>
+  <text x="390" y="348" class="font footer" text-anchor="middle">5 ms</text>
+  <text x="510" y="348" class="font footer" text-anchor="middle">10 ms</text>
+  <text x="630" y="348" class="font footer" text-anchor="middle">15 ms</text>
+  <text x="750" y="348" class="font footer" text-anchor="middle">20 ms</text>
+
+  <!-- Q1: 9.78 -> 0.91 ms -->
+  <text x="28" y="106" class="font row-title">Q1 多条件筛选 (searchBooks)</text>
+  <text x="28" y="122" class="font row-sub">idx_dir_cat_status_updateTime</text>
+  <rect x="270" y="94" width="234.7" height="12" rx="3" fill="#94a3b8"/>
+  <text x="512" y="104" class="font val-before">9.78 ms</text>
+  <rect x="270" y="110" width="21.8" height="12" rx="3" fill="#10b981"/>
+  <text x="299" y="120" class="font val-after">0.91 ms</text>
+  <rect x="814" y="98" width="76" height="22" rx="11" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="852" y="113" class="font badge-blue" text-anchor="middle">10.7× 提速</text>
+
+  <line x1="28" y1="136" x2="892" y2="136" stroke="#f8fafc" stroke-width="1"/>
+
+  <!-- Q2: 13.4 -> 0.201 ms -->
+  <text x="28" y="156" class="font row-title">Q2 同类推荐 (getLastUpdateIdList)</text>
+  <text x="28" y="172" class="font row-sub">SELECT id + Using index 覆盖</text>
+  <rect x="270" y="144" width="321.6" height="12" rx="3" fill="#94a3b8"/>
+  <text x="599" y="154" class="font val-before">13.40 ms</text>
+  <rect x="270" y="160" width="5" height="12" rx="2.5" fill="#10b981"/>
+  <text x="283" y="170" class="font val-after">0.20 ms</text>
+  <rect x="814" y="148" width="76" height="22" rx="11" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="852" y="163" class="font badge-blue" text-anchor="middle">66.7× 提速</text>
+
+  <line x1="28" y1="186" x2="892" y2="186" stroke="#f8fafc" stroke-width="1"/>
+
+  <!-- Q3: 18.6 -> 0.0303 ms -->
+  <text x="28" y="206" class="font row-title">Q3 我的评论 (listComments)</text>
+  <text x="28" y="222" class="font row-sub">消除全表扫描 + Using filesort</text>
+  <rect x="270" y="194" width="446.4" height="12" rx="3" fill="#94a3b8"/>
+  <text x="724" y="204" class="font val-before">18.60 ms</text>
+  <rect x="270" y="210" width="3" height="12" rx="1.5" fill="#10b981"/>
+  <text x="281" y="220" class="font val-after">0.03 ms</text>
+  <rect x="814" y="198" width="76" height="22" rx="11" fill="#dcfce7" stroke="#86efac"/>
+  <text x="852" y="213" class="font badge-green" text-anchor="middle">613× 提速</text>
+
+  <line x1="28" y1="236" x2="892" y2="236" stroke="#f8fafc" stroke-width="1"/>
+
+  <!-- Q4: 0.349 -> 0.0801 ms -->
+  <text x="28" y="256" class="font row-title">Q4 章节目录 (listChapters)</text>
+  <text x="28" y="272" class="font row-sub">idx_bookId_chapterNum_cover</text>
+  <rect x="270" y="244" width="8.4" height="12" rx="3" fill="#94a3b8"/>
+  <text x="286" y="254" class="font val-before">0.35 ms (500 次回表)</text>
+  <rect x="270" y="260" width="3" height="12" rx="1.5" fill="#10b981"/>
+  <text x="281" y="270" class="font val-after">0.08 ms (Using index)</text>
+  <rect x="814" y="248" width="76" height="22" rx="11" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="852" y="263" class="font badge-blue" text-anchor="middle">4.36× 提速</text>
+
+  <line x1="28" y1="286" x2="892" y2="286" stroke="#f8fafc" stroke-width="1"/>
+
+  <!-- Q5: 0.424 -> 0.0451 ms -->
+  <text x="28" y="306" class="font row-title">Q5 作家作品 (listAuthorBooks)</text>
+  <text x="28" y="322" class="font row-sub">idx_authorId_createTime</text>
+  <rect x="270" y="294" width="10.2" height="12" rx="3" fill="#94a3b8"/>
+  <text x="288" y="304" class="font val-before">0.42 ms</text>
+  <rect x="270" y="310" width="3" height="12" rx="1.5" fill="#10b981"/>
+  <text x="281" y="320" class="font val-after">0.05 ms</text>
+  <rect x="814" y="298" width="76" height="22" rx="11" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="852" y="313" class="font badge-blue" text-anchor="middle">9.4× 提速</text>
+
+  <!-- Footer -->
+  <text x="28" y="372" class="font footer">注：线性坐标轴 0–20 ms；Q4/Q5 基线本身不足 0.5 ms，优化后均进入亚毫秒级且彻底消除回表与全索引扫描（脚本：doc/sql/day15-16-index-optimization.sql）</text>
+</svg>

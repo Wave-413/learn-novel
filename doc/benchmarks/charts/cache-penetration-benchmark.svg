@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 360" width="920" height="360" role="img" aria-label="非法 ID 缓存穿透防御 JMeter 压测对比">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+      .title { font-size: 18px; font-weight: 700; fill: #1e3a5f; }
+      .subtitle { font-size: 12px; fill: #64748b; }
+      .card-label { font-size: 11.5px; font-weight: 600; fill: #475569; }
+      .kpi-big-blue { font-size: 22px; font-weight: 700; fill: #2563eb; }
+      .kpi-big-green { font-size: 22px; font-weight: 700; fill: #059669; }
+      .kpi-good { font-size: 11.5px; font-weight: 700; fill: #059669; }
+      .axis-label { font-size: 11.5px; fill: #334155; font-weight: 600; }
+      .val-label { font-size: 11.5px; font-weight: 700; fill: #1e293b; }
+      .val-before { font-size: 11px; font-weight: 600; fill: #64748b; }
+      .val-bad { font-size: 11px; font-weight: 700; fill: #dc2626; }
+      .legend { font-size: 11.5px; fill: #475569; }
+      .section-title { font-size: 13px; font-weight: 700; fill: #1e3a5f; }
+      .footer { font-size: 10.5px; fill: #94a3b8; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="920" height="360" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="36" class="font title">非法 ID 缓存穿透防御 JMeter 压测对比（50 线程 × 30s）</text>
+  <text x="28" y="56" class="font subtitle">GET /api/front/book/999999999 ｜ Caffeine 空哨兵 (60s) + Redis JSON (随机抖动) + Redisson 互斥回源</text>
+
+  <!-- Legend -->
+  <rect x="652" y="24" width="12" height="12" rx="2" fill="#ef4444"/>
+  <text x="670" y="34" class="font legend">改造前 (禁用空值 + 未判空 NPE)</text>
+  <rect x="652" y="42" width="12" height="12" rx="2" fill="#2563eb"/>
+  <text x="670" y="52" class="font legend">改造后 (二级缓存空哨兵 + A2002)</text>
+
+  <line x1="28" y1="68" x2="892" y2="68" stroke="#f1f5f9" stroke-width="1.5"/>
+
+  <!-- 4 KPI Cards -->
+  <rect x="28" y="84" width="204" height="80" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="42" y="105" class="font card-label">吞吐量 (QPS)</text>
+  <text x="42" y="133" class="font kpi-big-blue">22,508.9 /s</text>
+  <text x="42" y="153" class="font kpi-good">↑ 3.57× (前 6,305.3 /s)</text>
+
+  <rect x="248" y="84" width="204" height="80" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="262" y="105" class="font card-label">P99 尾延迟</text>
+  <text x="262" y="133" class="font kpi-big-green">4.0 ms</text>
+  <text x="262" y="153" class="font kpi-good">↓ 82.6% (前 23.0 ms)</text>
+
+  <rect x="468" y="84" width="204" height="80" rx="8" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <text x="482" y="105" class="font card-label">HTTP 500 报错率</text>
+  <text x="482" y="133" class="font kpi-big-green">0.00%</text>
+  <text x="482" y="153" class="font kpi-good">改造前 100.0% NPE 崩溃</text>
+
+  <rect x="688" y="84" width="204" height="80" rx="8" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <text x="702" y="105" class="font card-label">MySQL 穿透回源次数</text>
+  <text x="702" y="133" class="font kpi-big-green">1 次</text>
+  <text x="702" y="153" class="font kpi-good">99.999% 拦截 (前 188,849)</text>
+
+  <!-- Chart Left: QPS & Error Rate -->
+  <text x="28" y="198" class="font section-title">吞吐量与报错率对比</text>
+  <line x1="28" y1="208" x2="432" y2="208" stroke="#e2e8f0" stroke-width="1"/>
+
+  <text x="28" y="238" class="font axis-label">QPS 改造前</text>
+  <rect x="108" y="224" width="70" height="20" rx="3" fill="#94a3b8"/>
+  <text x="186" y="239" class="font val-before">6,305.3 /s</text>
+
+  <text x="28" y="266" class="font axis-label">QPS 改造后</text>
+  <rect x="108" y="252" width="248" height="20" rx="3" fill="#2563eb"/>
+  <text x="364" y="267" class="font val-label">22,508.9 /s</text>
+
+  <text x="28" y="302" class="font axis-label">500 报错前</text>
+  <rect x="108" y="288" width="248" height="16" rx="3" fill="#ef4444"/>
+  <text x="364" y="300" class="font val-bad">100.0%</text>
+
+  <text x="28" y="324" class="font axis-label">500 报错后</text>
+  <rect x="108" y="310" width="3" height="16" rx="1.5" fill="#10b981"/>
+  <text x="118" y="322" class="font kpi-good">0.00% (规范返回 A2002)</text>
+
+  <!-- Chart Right: Latency -->
+  <text x="488" y="198" class="font section-title">响应延迟对比 (ms，越低越好)</text>
+  <line x1="488" y1="208" x2="892" y2="208" stroke="#e2e8f0" stroke-width="1"/>
+
+  <text x="488" y="234" class="font axis-label">Average</text>
+  <rect x="558" y="222" width="82" height="10" rx="2" fill="#94a3b8"/>
+  <text x="648" y="231" class="font val-before">7.26 ms</text>
+  <rect x="558" y="234" width="23" height="10" rx="2" fill="#10b981"/>
+  <text x="588" y="243" class="font val-label">2.01 ms (-72.3%)</text>
+
+  <text x="488" y="269" class="font axis-label">P95</text>
+  <rect x="558" y="257" width="158" height="10" rx="2" fill="#94a3b8"/>
+  <text x="723" y="266" class="font val-before">14.0 ms</text>
+  <rect x="558" y="269" width="34" height="10" rx="2" fill="#10b981"/>
+  <text x="599" y="278" class="font val-label">3.0 ms (-78.6%)</text>
+
+  <text x="488" y="304" class="font axis-label">P99</text>
+  <rect x="558" y="292" width="260" height="10" rx="2" fill="#94a3b8"/>
+  <text x="825" y="301" class="font val-before">23.0 ms</text>
+  <rect x="558" y="304" width="45" height="10" rx="2" fill="#10b981"/>
+  <text x="610" y="313" class="font val-label">4.0 ms (-82.6%)</text>
+
+  <!-- Footer -->
+  <text x="28" y="346" class="font footer">数据来源：JMeter Non-GUI report-book-penetrate-before/after statistics.json（样本量 188,849 → 673,962）</text>
+</svg>

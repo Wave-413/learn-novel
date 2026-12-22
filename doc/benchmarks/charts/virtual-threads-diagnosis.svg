@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 390" width="920" height="390" role="img" aria-label="Java 21 虚拟线程 vs 平台线程压测与 Arthas Pinning 诊断">
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+      .mono { font-family: Consolas, "Courier New", ui-monospace, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #1e3a5f; }
+      .subtitle { font-size: 12px; fill: #64748b; }
+      .card-label { font-size: 12px; font-weight: 600; fill: #475569; }
+      .val-label { font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .val-muted { font-size: 11px; font-weight: 600; fill: #64748b; }
+      .val-warn { font-size: 11.5px; font-weight: 700; fill: #d97706; }
+      .val-good { font-size: 11.5px; font-weight: 700; fill: #059669; }
+      .legend { font-size: 11.5px; fill: #475569; }
+      .box-title { font-size: 12.5px; font-weight: 700; fill: #fca5a5; }
+      .box-text { font-size: 11px; fill: #cbd5e1; }
+      .code { font-size: 10.5px; fill: #e2e8f0; }
+      .code-hl { font-size: 10.5px; fill: #fca5a5; font-weight: 700; }
+      .footer { font-size: 10.5px; fill: #94a3b8; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="920" height="390" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="36" class="font title">Java 21 虚拟线程 vs 平台线程压测与 Arthas Pinning 诊断</text>
+  <text x="28" y="56" class="font subtitle">GET /api/front/book/chapter/list (未走缓存真实 DB IO) ｜ 400 并发 × 30s ｜ -Djdk.tracePinnedThreads=short ｜ Error% 均为 0.0%</text>
+
+  <!-- Legend -->
+  <rect x="652" y="24" width="12" height="12" rx="2" fill="#2563eb"/>
+  <text x="670" y="34" class="font legend">平台线程 (Tomcat exec=200)</text>
+  <rect x="652" y="42" width="12" height="12" rx="2" fill="#f59e0b"/>
+  <text x="670" y="52" class="font legend">虚拟线程 (Carrier=27, 存在 Pinning)</text>
+
+  <line x1="28" y1="68" x2="892" y2="68" stroke="#f1f5f9" stroke-width="1.5"/>
+
+  <!-- Metric Panel 1: OS Threads -->
+  <rect x="28" y="84" width="276" height="132" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="44" y="106" class="font card-label">JVM OS 线程总数 (jcmd)</text>
+  <text x="44" y="136" class="font val-muted">平台线程</text>
+  <rect x="108" y="124" width="136" height="16" rx="3" fill="#2563eb"/>
+  <text x="252" y="136" class="font val-label">340</text>
+  <text x="44" y="166" class="font val-muted">虚拟线程</text>
+  <rect x="108" y="154" width="65" height="16" rx="3" fill="#10b981"/>
+  <text x="181" y="166" class="font val-label">162</text>
+  <text x="44" y="198" class="font val-good">↓ 净降 52.4% (Tomcat exec-* 200 → 0)</text>
+
+  <!-- Metric Panel 2: QPS -->
+  <rect x="322" y="84" width="276" height="132" rx="8" fill="#fffbeb" stroke="#fde68a"/>
+  <text x="338" y="106" class="font card-label">吞吐量 (QPS，越高越好)</text>
+  <text x="338" y="136" class="font val-muted">平台线程</text>
+  <rect x="402" y="124" width="132" height="16" rx="3" fill="#2563eb"/>
+  <text x="542" y="136" class="font val-label">3,305.9</text>
+  <text x="338" y="166" class="font val-muted">虚拟线程</text>
+  <rect x="402" y="154" width="37" height="16" rx="3" fill="#f59e0b"/>
+  <text x="447" y="166" class="font val-label">933.5</text>
+  <text x="338" y="198" class="font val-warn">⚠ 反降 71.8%（出现载体线程 Pinning）</text>
+
+  <!-- Metric Panel 3: Avg RT -->
+  <rect x="616" y="84" width="276" height="132" rx="8" fill="#fffbeb" stroke="#fde68a"/>
+  <text x="632" y="106" class="font card-label">平均响应耗时 (Average RT)</text>
+  <text x="632" y="136" class="font val-muted">平台线程</text>
+  <rect x="696" y="124" width="35" height="16" rx="3" fill="#2563eb"/>
+  <text x="739" y="136" class="font val-label">110.6 ms</text>
+  <text x="632" y="166" class="font val-muted">虚拟线程</text>
+  <rect x="696" y="154" width="124" height="16" rx="3" fill="#f59e0b"/>
+  <text x="828" y="166" class="font val-label">390.4 ms</text>
+  <text x="632" y="198" class="font val-warn">⚠ 堆占用 179.5M → 410.5M (t=14s)</text>
+
+  <!-- Root Cause Diagnosis Box -->
+  <rect x="28" y="232" width="864" height="122" rx="8" fill="#0f172a" stroke="#334155"/>
+  <text x="46" y="255" class="font box-title">根因实锤：-Djdk.tracePinnedThreads=short 捕获 6 处 reason:MONITOR 栈帧 + Arthas 定位 Hikari 连接池争抢</text>
+  <text x="46" y="276" class="mono code">VirtualThread[#158,tomcat-handler-0]/runnable@ForkJoinPool-1-worker-1 <tspan class="code-hl">reason:MONITOR</tspan></text>
+  <text x="62" y="294" class="mono code">com.mysql.cj.protocol.ReadAheadInputStream.read(ReadAheadInputStream.java:180) <tspan class="code-hl">&lt;== monitors:1</tspan></text>
+  <text x="62" y="312" class="mono code">com.mysql.cj.jdbc.ClientPreparedStatement.executeInternal(ClientPreparedStatement.java:889) <tspan class="code-hl">&lt;== monitors:1</tspan></text>
+  <text x="46" y="338" class="font box-text">结论：MySQL Connector/J 8.3.0 在 synchronized 锁内阻塞读 Socket 导致 Carrier 线程被钉死（Pinning）。根治：升级驱动 9.x (ReentrantLock) 或 JDK 24 (JEP 491) + Semaphore 并发闸门。</text>
+
+  <!-- Footer -->
+  <text x="28" y="375" class="font footer">数据来源：JMeter report-day15-platform / report-day15-virtual statistics.json、jcmd、jstat 与 Arthas 4.3.6 稳态采样（14s）</text>
+</svg>

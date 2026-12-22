@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(value = "novel.xss.enabled", havingValue = "true")
 @WebFilter(urlPatterns = "/*", filterName = "xssFilter")
-@EnableConfigurationProperties(value = {XssProperties.class})
+@EnableConfigurationProperties(value = { XssProperties.class })
 @RequiredArgsConstructor
 public class XssFilter implements Filter {
 
@@ -41,14 +41,14 @@ public class XssFilter implements Filter {
 
     @Override
     public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse,
-        FilterChain filterChain) throws IOException, ServletException {
+            FilterChain filterChain) throws IOException, ServletException {
         HttpServletRequest req = (HttpServletRequest) servletRequest;
         if (handleExcludeUrl(req)) {
             filterChain.doFilter(servletRequest, servletResponse);
             return;
         }
         XssHttpServletRequestWrapper xssRequest = new XssHttpServletRequestWrapper(
-            (HttpServletRequest) servletRequest);
+                (HttpServletRequest) servletRequest);
         filterChain.doFilter(xssRequest, servletResponse);
     }
 

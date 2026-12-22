@@ -17,13 +17,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * MQ 可靠性监控与手动补偿运维端点（路径：/actuator/mq-compensate，受 ENDPOINT_ADMIN 认证保护）
+ * MQ 可靠性监控与手动补偿运维端点（路径：/actuator/mqCompensate，受 ENDPOINT_ADMIN 认证保护）
  *
  * @author xiongxiaoyang
  * @date 2026/12/02
  */
 @Component
-@Endpoint(id = "mq-compensate")
+@Endpoint(id = "mqCompensate")
 @ConditionalOnProperty(prefix = "spring.amqp", name = "enabled", havingValue = "true")
 @RequiredArgsConstructor
 public class MqCompensateEndpoint {
@@ -35,7 +35,7 @@ public class MqCompensateEndpoint {
     private final MqPublishCompensateTask mqPublishCompensateTask;
 
     /**
-     * GET /actuator/mq-compensate：查看生产者补偿池、死信告警池与消费端 DLQ 积压数量
+     * GET /actuator/mqCompensate：查看生产者补偿池、死信告警池与消费端 DLQ 积压数量
      */
     @ReadOperation
     public Map<String, Object> status() {
@@ -45,7 +45,7 @@ public class MqCompensateEndpoint {
     }
 
     /**
-     * POST /actuator/mq-compensate：手动触发 DLQ 重放或生产者失败消息立即补偿
+     * POST /actuator/mqCompensate：手动触发 DLQ 重放或生产者失败消息立即补偿
      *
      * @param action       dlq / publish / all（默认 all）
      * @param maxBatchSize 单次处理上限（默认 100）

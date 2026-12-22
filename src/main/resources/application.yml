@@ -165,7 +165,7 @@ management:
       exposure:
         # 仅公开健康检查、基本信息和 MQ 补偿运维端点，避免 heapdump/env/beans/configprops/mappings 等
         # 敏感端点随同固定的源码内置凭据一起暴露
-        include: health,info,mq-compensate
+        include: health,info,mqCompensate
   # 端点启用配置
   endpoint:
     logfile:
